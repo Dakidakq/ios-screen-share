@@ -12,3 +12,4 @@ obj/
 *.user
 .DS_Store
 Thumbs.db
+.omc/
