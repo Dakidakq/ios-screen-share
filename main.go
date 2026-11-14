@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -271,6 +272,7 @@ type lanAddr struct {
 	IP     string `json:"ip"`
 	URL    string `json:"url"`
 	IPhone bool   `json:"iphone"`
+	PCSpot bool   `json:"pcHotspot"`
 }
 
 func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {
@@ -282,6 +284,7 @@ func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {
 			IP:     ia.ip.String(),
 			URL:    fmt.Sprintf("https://%s:%d/s#%s", ia.ip, httpsPort, room),
 			IPhone: isIPhoneHotspot(ia.ip),
+			PCSpot: isWindowsHotspot(ia.ip),
 		})
 	}
 	ts := a.tunnel.Status()
@@ -369,13 +372,9 @@ func localIPv4s() []ifaceIP {
 			out = append(out, ifaceIP{iface: ifc.Name, ip: ip4})
 		}
 	}
-	// iPhone hotspot (USB) first.
-	for i := range out {
-		if isIPhoneHotspot(out[i].ip) {
-			out[0], out[i] = out[i], out[0]
-			break
-		}
-	}
+	// Most direct link first: iPhone hotspot (USB), then this PC's own
+	// Windows Mobile Hotspot (works on networks with client isolation).
+	sort.SliceStable(out, func(i, j int) bool { return linkRank(out[i].ip) < linkRank(out[j].ip) })
 	return out
 }
 
@@ -391,6 +390,22 @@ func isVirtualMAC(mac net.HardwareAddr) bool {
 		return true
 	}
 	return false
+}
+
+func linkRank(ip net.IP) int {
+	switch {
+	case isIPhoneHotspot(ip):
+		return 0
+	case isWindowsHotspot(ip):
+		return 1
+	}
+	return 2
+}
+
+// Windows Mobile Hotspot always uses 192.168.137.1/24 on the PC side.
+func isWindowsHotspot(ip net.IP) bool {
+	_, n, _ := net.ParseCIDR("192.168.137.0/24")
+	return n.Contains(ip)
 }
 
 // iPhone Personal Hotspot (USB, Wi-Fi or Bluetooth) always uses 172.20.10.0/28.

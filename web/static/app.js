@@ -62,8 +62,8 @@ function renderStage() {
 function render() {
   if (!status) return;
   const pres = $('presence');
-  const iphoneLink = status.lan.find((a) => a.iphone);
-  pres.textContent = status.sender ? 'iPhone sharing' : iphoneLink ? 'iPhone connected' : 'No iPhone';
+  const iphoneLink = status.lan.find((a) => a.iphone) || status.lan.find((a) => a.pcHotspot);
+  pres.textContent = status.sender ? 'iPhone sharing' : iphoneLink && iphoneLink.iphone ? 'iPhone connected' : 'No iPhone';
   pres.className = 'pill' + (status.sender ? ' live' : iphoneLink ? ' ok' : '');
 
   // USB / local panel
@@ -75,7 +75,7 @@ function render() {
     for (const a of status.lan) {
       const o = document.createElement('option');
       o.value = a.ip;
-      o.textContent = `${a.ip} — ${a.iface}${a.iphone ? ' (iPhone)' : ''}`;
+      o.textContent = `${a.ip} — ${a.iface}${a.iphone ? ' (iPhone)' : a.pcHotspot ? ' (PC hotspot)' : ''}`;
       sel.appendChild(o);
     }
     // Auto-select the iPhone link when it appears; otherwise keep the user's pick.
@@ -85,7 +85,9 @@ function render() {
     sel.value = chosenIP || '';
   }
   const addr = status.lan.find((a) => a.ip === chosenIP);
-  $('usb-detect').textContent = iphoneLink
+  $('usb-detect').textContent = iphoneLink && iphoneLink.pcHotspot
+    ? 'Using this PC's Mobile Hotspot. Connect the iPhone to it over Wi-Fi.'
+    : iphoneLink
     ? 'iPhone detected via Personal Hotspot (USB or Wi-Fi).'
     : status.lan.length ? 'No iPhone hotspot link found. Using the local network.' : 'No network found. Plug in the iPhone and turn on Personal Hotspot.';
   $('usb-detect').className = 'detect' + (iphoneLink ? ' ok' : '');
