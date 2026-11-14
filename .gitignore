@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+bin/
+obj/
+*.log
+.env
+.env.*
+.vs/
+.vscode/
+.idea/
+*.user
+.DS_Store
+Thumbs.db
