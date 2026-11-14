@@ -85,7 +85,12 @@ async function onSignalMessage(m) {
 async function createPeer(id) {
   if (!stream) return;
   closePeer(id);
-  const pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' });
+  const pc = new RTCPeerConnection({
+    iceServers,
+    bundlePolicy: 'max-bundle',
+    // ?relay=1 forces the TURN relay (diagnostics).
+    iceTransportPolicy: new URLSearchParams(location.search).get('relay') === '1' ? 'relay' : 'all',
+  });
   const track = stream.getVideoTracks()[0];
   const q = QUALITY[DEFAULT_SETTINGS.quality];
   const tr = pc.addTransceiver(track, {

@@ -21,6 +21,8 @@ body {
 a { color: var(--accent); }
 code { font: 12px/1.4 ui-monospace, Consolas, monospace; word-break: break-all; }
 .muted { color: var(--muted); }
+.okc { color: #7fdcaa; }
+.warn { color: #ffc46b; }
 .small { font-size: 12.5px; }
 .error { color: #ff8a80; background: #2a1517; border: 1px solid #4a2326; padding: 10px 12px; border-radius: var(--radius); }
 

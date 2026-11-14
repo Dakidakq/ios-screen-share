@@ -45,8 +45,13 @@ Internet mode uses Cloudflare's valid certificate, so you don't see a warning th
 - **USB without an iPhone app.** iOS gives a web page no way to push video over the USB data channel itself. The only raw USB screen capture is Apple's QuickTime protocol, for example `quicktime_video_hack`. That protocol is mirroring, not sharing. On Windows it also needs Zadig to replace the Apple USB driver, which breaks iTunes. So this project uses the network link that **Personal Hotspot over USB** creates. It needs no internet, and its latency is close to wired. It needs:
   - Apple's USB drivers, from the *Apple Devices* app (Microsoft Store) or iTunes.
   - A carrier plan that allows Personal Hotspot. Without one, use Wi-Fi.
-- **Internet mode across strict NATs** may need a TURN relay. Add one to `%APPDATA%\iOSScreenShare\config.json`:
-  `{"iceServers":[{"urls":"turn:host:3478","username":"u","credential":"p"}]}`
+- **No direct path (firewall, Wi-Fi isolation, carrier NAT).** The exe has a built-in TURN relay on port 47478 (UDP+TCP). WebRTC falls back to it automatically. It can only forward to this PC, so it can't be used as an open proxy.
+  - **USB / same Wi-Fi:** works with no setup.
+  - **iPhone on mobile data:** the relay must be reachable from the internet. The exe opens the router port with UPnP when you start the internet link. If the router has no UPnP, do one of these in `%APPDATA%\iOSScreenShare\config.json`:
+    - Free Cloudflare TURN: create a TURN key in the Cloudflare dashboard (Realtime › TURN), then set `"cloudflareTurnKeyId"` and `"cloudflareTurnToken"`.
+    - Manual port forward of 47478 UDP+TCP to this PC, then set `"turnPublicHost": "<your public IP>"`.
+    - Any other TURN server: `"iceServers":[{"urls":"turn:host:3478","username":"u","credential":"p"}]`.
+  - Restart the exe after you edit the file.
 - iOS controls whether a capture keeps running while Safari is in the background. Wake Lock is requested, but this hasn't been checked on a real iPhone yet.
 - Quick-tunnel URLs change each time the tunnel starts. Cloudflare doesn't guarantee uptime for them.
 
@@ -56,4 +61,4 @@ Internet mode uses Cloudflare's valid certificate, so you don't see a warning th
 .\build.ps1   # needs Go 1.27+
 ```
 
-Files: `main.go` (HTTP/HTTPS server, API), `signal.go` (signaling hub), `certs.go` (local CA), `tunnel.go` (cloudflared), `browser_windows.go` (app window), `web/` (embedded pages).
+Files: `main.go` (HTTP/HTTPS server, API), `signal.go` (signaling hub), `certs.go` (local CA), `tunnel.go` (cloudflared), `relay.go` (built-in TURN + UPnP), `cfturn.go` (Cloudflare TURN), `browser_windows.go` (app window), `web/` (embedded pages).

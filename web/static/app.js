@@ -52,7 +52,7 @@ function renderStage() {
     waiting: ['Waiting for the iPhone', 'Scan the code on the left with the iPhone and tap Share Screen.'],
     connecting: ['Connecting…', 'The iPhone is sharing. Setting up the video link.'],
     reconnecting: ['Reconnecting…', 'The connection dropped. Trying again.'],
-    failed: ['Could not connect', 'No direct path between the devices. Check the firewall, or add a TURN server in config.json.'],
+    failed: ['Could not connect', 'No network path, even through the relay. In Internet mode check the relay line on the left; on USB/Wi-Fi allow iOSScreenShare in Windows Firewall.'],
     ended: ['Session ended', 'Start a new session to share again.'],
     stopped: ['Session stopped', 'Press Start session to share again.'],
   }[lastState];
@@ -110,6 +110,14 @@ function render() {
   $('net-copy').hidden = !netURL;
   $('net-watch-wrap').hidden = !netURL;
   $('net-watch').textContent = status.watchURL || '';
+  const rl = status.relay || {};
+  $('net-relay').textContent = status.cloudTurn ? 'Relay: Cloudflare TURN configured — works on mobile data.'
+    : !rl.listening ? 'Relay: not running (port 47478 busy?)'
+    : rl.upnp === 'mapped' || rl.upnp === 'manual' ? `Relay: reachable at ${rl.public} — works on mobile data.`
+    : rl.upnp === 'probing' ? 'Relay: opening router port (UPnP)…'
+    : rl.upnp === 'unavailable' ? `Relay: ${rl.error}. iPhone on mobile data may fail to connect — use the same Wi-Fi, enable UPnP on the router, or add a free Cloudflare TURN key to config.json (see README).`
+    : '';
+  $('net-relay').className = 'small ' + (status.cloudTurn ? 'okc' : rl.upnp === 'mapped' || rl.upnp === 'manual' ? 'okc' : rl.upnp === 'unavailable' ? 'warn' : 'muted');
 
   $('session-toggle').textContent = active ? 'Stop session' : 'Start session';
 }

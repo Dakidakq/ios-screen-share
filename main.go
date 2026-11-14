@@ -39,6 +39,8 @@ type App struct {
 	hub     *Hub
 	ca      *CA
 	tunnel  *Tunnel
+	relay   *Relay
+	cfturn  *CloudflareTURN
 	cfg     Config
 	quit    chan struct{}
 }
@@ -46,6 +48,13 @@ type App struct {
 type Config struct {
 	// Optional TURN/STUN servers for internet sessions behind strict NATs.
 	ICEServers []ICEServer `json:"iceServers"`
+	// Optional "host" or "host:port" of a manual router port forward to TURN
+	// port 47478 (UDP+TCP). Leave empty to use UPnP automatically.
+	TurnPublicHost string `json:"turnPublicHost"`
+	// Optional Cloudflare Realtime TURN key (dash.cloudflare.com > Realtime > TURN).
+	// Lets an iPhone on mobile data connect when the router has no UPnP.
+	CloudflareTurnKeyID string `json:"cloudflareTurnKeyId"`
+	CloudflareTurnToken string `json:"cloudflareTurnToken"`
 }
 
 type ICEServer struct {
@@ -88,6 +97,8 @@ func main() {
 		quit:    make(chan struct{}),
 	}
 	app.loadConfig()
+	app.relay = StartRelay(app.cfg.TurnPublicHost)
+	app.cfturn = NewCloudflareTURN(app.cfg.CloudflareTurnKeyID, app.cfg.CloudflareTurnToken)
 
 	handler := app.routes()
 
@@ -126,6 +137,7 @@ func main() {
 
 	<-app.quit
 	app.tunnel.Stop()
+	app.relay.Close()
 	app.hub.CloseAll()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -193,6 +205,17 @@ func (a *App) routes() http.Handler {
 			return
 		}
 		servers := []ICEServer{{URLs: []string{"stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"}}}
+		switch {
+		case isLocalUI(r):
+			// The PC viewer needs no relay: the remote side's relay candidate is enough.
+		case r.Header.Get("Cf-Connecting-Ip") != "":
+			servers = append(servers, a.relay.ICEServers("")...) // via internet tunnel
+			servers = append(servers, a.cfturn.ICEServers()...)
+		default:
+			if host, _, err := net.SplitHostPort(r.Host); err == nil && net.ParseIP(host) != nil {
+				servers = append(servers, a.relay.ICEServers(host)...) // LAN / USB hotspot
+			}
+		}
 		servers = append(servers, a.cfg.ICEServers...)
 		writeJSON(w, map[string]any{"iceServers": servers})
 	})
@@ -228,6 +251,7 @@ func (a *App) routes() http.Handler {
 	}))
 	mux.HandleFunc("POST /api/tunnel/start", api(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
 		a.tunnel.Start()
+		a.relay.MapUPnP()
 		writeJSON(w, a.tunnel.Status())
 	}))
 	mux.HandleFunc("POST /api/tunnel/stop", api(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
@@ -273,6 +297,8 @@ func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"httpPort":    httpPort,
 		"httpsPort":   httpsPort,
 		"tunnel":      ts,
+		"relay":       a.relay.Status(),
+		"cloudTurn":   a.cfturn != nil,
 		"internetURL": inetURL,
 		"watchURL":    inetWatch,
 		"sender":      sender,
