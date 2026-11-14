@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watch Screen</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+</head>
+<body class="watch">
+<main class="stage">
+  <video id="video" autoplay playsinline muted></video>
+  <div id="placeholder" class="placeholder">
+    <div class="ph-title" id="ph-title">Connecting…</div>
+    <div class="ph-sub" id="ph-sub">Waiting for the shared screen.</div>
+  </div>
+  <div class="hud">
+    <span id="stats" class="stats"></span>
+    <button id="fullscreen" class="ghost">Fullscreen</button>
+  </div>
+</main>
+<script type="module" src="/static/watch.js"></script>
+</body>
+</html>

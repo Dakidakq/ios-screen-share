@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iOS Screen Share</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+</head>
+<body class="desk">
+<aside class="side">
+  <header class="brand">
+    <div class="brand-name">iOS Screen Share</div>
+    <div id="presence" class="pill">No iPhone</div>
+  </header>
+
+  <div class="seg" role="tablist">
+    <button id="mode-usb" class="on" role="tab">USB / Local</button>
+    <button id="mode-net" role="tab">Internet</button>
+  </div>
+
+  <section id="panel-usb" class="panel">
+    <div id="usb-detect" class="detect">Looking for iPhone…</div>
+    <img id="usb-qr" class="qr" alt="QR code for the share link">
+    <label class="field">Address
+      <select id="usb-addr"></select>
+    </label>
+    <code id="usb-url" class="url"></code>
+    <ol class="steps small">
+      <li>Plug the iPhone in with USB and turn on <b>Settings › Personal Hotspot</b> (or join the same Wi-Fi as this PC).</li>
+      <li>Scan the code with the iPhone camera, open it in Safari, tap <b>Share Screen</b>.</li>
+      <li>First time only: Safari warns about the certificate. Tap <i>Show Details › visit this website</i>, or <a id="cert-link" href="#">install the PC certificate</a>.</li>
+    </ol>
+    <img id="cert-qr" class="qr small-qr" alt="QR code for the certificate" hidden>
+  </section>
+
+  <section id="panel-net" class="panel" hidden>
+    <p class="small muted">Creates a temporary public HTTPS address through Cloudflare. Video goes directly between the devices when possible.</p>
+    <div class="row">
+      <button id="net-start">Start internet link</button>
+      <button id="net-stop" class="secondary" hidden>Stop</button>
+    </div>
+    <div id="net-state" class="small muted"></div>
+    <img id="net-qr" class="qr" alt="QR code for the internet share link" hidden>
+    <code id="net-url" class="url"></code>
+    <button id="net-copy" class="secondary" hidden>Copy iPhone link</button>
+    <div id="net-watch-wrap" class="small muted" hidden>Extra viewers can open: <code id="net-watch"></code></div>
+  </section>
+
+  <section class="panel">
+    <div class="grid2">
+      <label class="field">Quality
+        <select id="quality">
+          <option value="low">Low · 1.5 Mbps</option>
+          <option value="medium">Medium · 4 Mbps</option>
+          <option value="high" selected>High · 8 Mbps</option>
+          <option value="max">Max · 16 Mbps</option>
+        </select>
+      </label>
+      <label class="field">Frame rate
+        <select id="fps">
+          <option value="15">15 fps</option>
+          <option value="30">30 fps</option>
+          <option value="60" selected>60 fps</option>
+        </select>
+      </label>
+    </div>
+    <label class="field">Optimize for
+      <select id="hint">
+        <option value="motion" selected>Smooth motion (games, video)</option>
+        <option value="detail">Sharp detail (text, UI)</option>
+      </select>
+    </label>
+  </section>
+
+  <footer class="row foot">
+    <button id="session-toggle" class="secondary">Stop session</button>
+    <button id="quit" class="ghost">Quit</button>
+  </footer>
+</aside>
+
+<main class="stage">
+  <video id="video" autoplay playsinline muted></video>
+  <div id="placeholder" class="placeholder">
+    <div class="ph-title">Waiting for the iPhone</div>
+    <div class="ph-sub">Scan the code on the left with the iPhone and tap Share Screen.</div>
+  </div>
+  <div class="hud">
+    <span id="stats" class="stats"></span>
+    <button id="fullscreen" class="ghost">Fullscreen</button>
+  </div>
+</main>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>
