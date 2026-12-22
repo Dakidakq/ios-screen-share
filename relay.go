@@ -1,16 +1,12 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"log"
 	"net"
-	"net/url"
 	"sync"
-	"time"
 
-	"github.com/huin/goupnp/dcps/internetgateway2"
 	"github.com/pion/turn/v4"
 )
 
@@ -166,101 +162,6 @@ func (r *Relay) MapUPnP() {
 		r.upnp, r.publicIP, r.pubPort, r.unmap = "mapped", ip, port, unmap
 		log.Printf("upnp: mapped %s:%d -> :%d", ip, port, turnPort)
 	}()
-}
-
-type igdClient interface {
-	AddPortMappingCtx(ctx context.Context, remoteHost string, extPort uint16, proto string, intPort uint16, intClient string, enabled bool, desc string, lease uint32) error
-	DeletePortMappingCtx(ctx context.Context, remoteHost string, extPort uint16, proto string) error
-	GetExternalIPAddressCtx(ctx context.Context) (string, error)
-}
-
-func upnpMap(port int) (string, int, func(), error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-
-	var clients []igdClient
-	var base []*url.URL
-	if cs, _, err := internetgateway2.NewWANIPConnection2ClientsCtx(ctx); err == nil {
-		for _, c := range cs {
-			clients, base = append(clients, c), append(base, c.Location)
-		}
-	}
-	if cs, _, err := internetgateway2.NewWANIPConnection1ClientsCtx(ctx); err == nil {
-		for _, c := range cs {
-			clients, base = append(clients, c), append(base, c.Location)
-		}
-	}
-	if cs, _, err := internetgateway2.NewWANPPPConnection1ClientsCtx(ctx); err == nil {
-		for _, c := range cs {
-			clients, base = append(clients, c), append(base, c.Location)
-		}
-	}
-	if len(clients) == 0 {
-		return "", 0, nil, errors.New("router does not support UPnP (or it is turned off)")
-	}
-
-	var lastErr error
-	for i, c := range clients {
-		local, err := localIPToward(base[i].Hostname())
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		ext, err := c.GetExternalIPAddressCtx(ctx)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		eip := net.ParseIP(ext)
-		if eip == nil || eip.IsPrivate() || isCGNAT(eip) {
-			lastErr = fmt.Errorf("router's internet address %s is not public (carrier-grade NAT); internet relay not possible", ext)
-			continue
-		}
-		for _, extPort := range []int{port, port + 1, port + 2} {
-			okUDP := c.AddPortMappingCtx(ctx, "", uint16(extPort), "UDP", uint16(port), local, true, "iOS Screen Share TURN", 0) == nil
-			okTCP := c.AddPortMappingCtx(ctx, "", uint16(extPort), "TCP", uint16(port), local, true, "iOS Screen Share TURN", 0) == nil
-			if okUDP || okTCP {
-				cl, ep := c, extPort
-				unmap := func() {
-					dctx, dc := context.WithTimeout(context.Background(), 3*time.Second)
-					defer dc()
-					_ = cl.DeletePortMappingCtx(dctx, "", uint16(ep), "UDP")
-					_ = cl.DeletePortMappingCtx(dctx, "", uint16(ep), "TCP")
-				}
-				return ext, extPort, unmap, nil
-			}
-		}
-		lastErr = errors.New("router refused the port mapping")
-	}
-	return "", 0, nil, lastErr
-}
-
-func localIPToward(host string) (string, error) {
-	c, err := net.Dial("udp4", net.JoinHostPort(host, "1900"))
-	if err != nil {
-		return "", err
-	}
-	defer c.Close()
-	return c.LocalAddr().(*net.UDPAddr).IP.String(), nil
-}
-
-func isCGNAT(ip net.IP) bool {
-	_, n, _ := net.ParseCIDR("100.64.0.0/10")
-	return n.Contains(ip)
-}
-
-// isOwnIP reports whether ip belongs to this PC.
-func isOwnIP(ip net.IP) bool {
-	if ip.IsLoopback() {
-		return true
-	}
-	addrs, _ := net.InterfaceAddrs()
-	for _, a := range addrs {
-		if n, ok := a.(*net.IPNet); ok && n.IP.Equal(ip) {
-			return true
-		}
-	}
-	return false
 }
 
 // localRelayGen allocates relay sockets on all interfaces and advertises this

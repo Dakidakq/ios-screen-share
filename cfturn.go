@@ -69,18 +69,10 @@ func (c *CloudflareTURN) fetch() ([]ICEServer, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return nil, err
 	}
-	var raw []struct {
-		URLs       any    `json:"urls"`
-		Username   string `json:"username"`
-		Credential string `json:"credential"`
-	}
+	var raw []ICEServer
 	if err := json.Unmarshal(out.ICEServers, &raw); err != nil {
 		// Older API shape: a single object.
-		var one struct {
-			URLs       any    `json:"urls"`
-			Username   string `json:"username"`
-			Credential string `json:"credential"`
-		}
+		var one ICEServer
 		if err := json.Unmarshal(out.ICEServers, &one); err != nil {
 			return nil, err
 		}
