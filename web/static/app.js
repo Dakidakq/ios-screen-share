@@ -86,7 +86,7 @@ function render() {
   }
   const addr = status.lan.find((a) => a.ip === chosenIP);
   $('usb-detect').textContent = iphoneLink && iphoneLink.pcHotspot
-    ? 'Using this PC's Mobile Hotspot. Connect the iPhone to it over Wi-Fi.'
+    ? "Using this PC's Mobile Hotspot. Connect the iPhone to it over Wi-Fi."
     : iphoneLink
     ? 'iPhone detected via Personal Hotspot (USB or Wi-Fi).'
     : status.lan.length ? 'No iPhone hotspot link found. Using the local network.' : 'No network found. Plug in the iPhone and turn on Personal Hotspot.';
