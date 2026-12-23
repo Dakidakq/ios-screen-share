@@ -1,64 +1,97 @@
 # iOS Screen Share
 
-Real-time iPhone screen sharing to a Windows PC. The PC runs one small `.exe`. The iPhone needs only Safari on iOS 27; you don't install any iPhone app.
+Показывает экран iPhone на компьютере с Windows в реальном времени. На ПК запускается один небольшой `.exe`, на iPhone нужен только Safari в iOS 27. Приложение на телефон ставить не надо.
 
-- **USB / Local:** iPhone ↔ PC over a USB cable (Personal Hotspot link) or the same Wi-Fi. No internet needed.
-- **Internet:** a temporary public HTTPS link through a Cloudflare quick tunnel. No account or port forwarding needed.
+**[Скачать iOSScreenShare.exe](https://github.com/Dakidakq/ios-screen-share/releases/latest/download/iOSScreenShare.exe)** (Windows, 64 бита, без установщика)
 
-Requirements: [SPEC.md](SPEC.md).
+Подключиться можно двумя способами:
 
-## How it works
+- USB / Local: по USB-кабелю через режим модема или по общей сети Wi-Fi. Интернет не нужен.
+- Internet: по временной публичной HTTPS-ссылке через быстрый туннель Cloudflare. Аккаунт и проброс портов не нужны.
+
+Исходные требования к проекту: [SPEC.md](SPEC.md).
+
+## Как пользоваться
+
+1. Запустите `iOSScreenShare.exe`. Файл не подписан, поэтому SmartScreen может показать предупреждение. Когда брандмауэр Windows спросит про доступ, разрешите и общедоступные сети: Windows часто относит к ним точку доступа iPhone.
+2. Выберите способ подключения:
+   - USB: подключите iPhone кабелем и включите «Настройки › Режим модема». Программа найдёт соединение (`172.20.10.x`) и покажет QR-код. Вместо кабеля можно подключить оба устройства к одной сети Wi-Fi.
+   - Интернет: откройте вкладку *Internet* и нажмите *Start internet link*. При первом запуске программа один раз скачает `cloudflared`.
+3. Наведите камеру iPhone на QR-код, откройте ссылку в Safari, нажмите **Share Screen** и разрешите доступ. После этого можно переключаться на другие приложения.
+4. *Stop session* останавливает показ, и старые ссылки перестают работать. *Start session* создаёт новую.
+
+На странице в iPhone есть ещё ссылка для просмотра. Её можно открыть в любом другом браузере, одновременно смотреть могут до 8 человек.
+
+### Предупреждение о сертификате
+
+`getDisplayMedia` работает только на страницах HTTPS, поэтому при первом запуске программа создаёт собственный центр сертификации. Он действует только для `localhost` и частных диапазонов IP, а его ключ хранится в `%APPDATA%\iOSScreenShare`. В режиме USB / Local Safari из-за этого показывает предупреждение. Есть два варианта:
+
+- каждый раз нажимать *Show Details › visit this website*;
+- один раз установить сертификат. Нажмите в программе *install the PC certificate* и отсканируйте QR-код. Установите профиль в «Настройки › Основные › VPN и управление устройством», затем включите доверие в «Настройки › Основные › Об этом устройстве › Доверие сертификатам».
+
+В режиме Internet используется обычный сертификат Cloudflare, и предупреждения нет.
+
+## Как это устроено
 
 ```
-iPhone Safari 27                       Windows: iOSScreenShare.exe
-getDisplayMedia() ──WebRTC (H.264, P2P)──▶ viewer (Edge app window)
+iPhone, Safari 27                      Windows: iOSScreenShare.exe
+getDisplayMedia() ──WebRTC (H.264, P2P)──▶ окно просмотра (Edge)
       │                                   ▲
-      └──── WebSocket signaling ──────────┘  HTTPS server + signaling hub
-                                             (+ cloudflared tunnel for Internet mode)
+      └──── сигналинг по WebSocket ───────┘  HTTPS-сервер и сигнальный хаб
+                                             (в режиме Internet ещё cloudflared)
 ```
 
-- Safari 27 on iOS supports `navigator.mediaDevices.getDisplayMedia()`, so the iPhone shares through a web page. iOS shows its own permission prompt.
-- Video is H.264, which is hardware-encoded on the iPhone and hardware-decoded on Windows. It travels peer-to-peer. The PC only relays signaling.
-- The viewer sets the receiver jitter buffer and playout delay to 0 to keep latency low. In local tests, the buffer was 10–20 ms and the RTT was 1 ms.
-- The PC app sends quality, frame-rate and motion/detail settings to the iPhone over a data channel. They are applied live with `RTCRtpSender.setParameters`.
+- Safari 27 в iOS поддерживает `navigator.mediaDevices.getDisplayMedia()`, поэтому показ идёт с обычной веб-страницы. Разрешение iOS запрашивает сама.
+- Видео в H.264 аппаратно кодируется на iPhone и аппаратно декодируется в Windows. Оно идёт напрямую между устройствами, а компьютер передаёт только служебные сообщения.
+- Ради низкой задержки буфер джиттера и задержка воспроизведения выставлены в 0. В локальных тестах буфер занимал от 10 до 20 мс, RTT был 1 мс.
+- Качество, частота кадров и режим «движение / детали» передаются на iPhone по каналу данных и применяются на ходу через `RTCRtpSender.setParameters`.
 
-## Use
+## Ограничения
 
-1. Run `dist\iOSScreenShare.exe`. A window opens. Allow it through Windows Firewall when asked; allow **Public** networks too, because Windows often classes the iPhone hotspot as Public.
-2. **USB:** plug in the iPhone and turn on **Settings › Personal Hotspot**. The app detects the hotspot link (`172.20.10.x`) and shows a QR code. Instead of USB you can join both devices to the same Wi-Fi.
-   **Internet:** switch to the *Internet* tab and click *Start internet link*. The first use downloads `cloudflared` once.
-3. Scan the QR code with the iPhone camera. In Safari, tap **Share Screen** and allow it. You can now switch to other apps.
-4. *Stop session* ends sharing and makes the old links invalid. *Start session* creates a new link.
+### USB работает через режим модема
 
-On the iPhone, the share page also shows a **watch link**. Any other browser can open it to watch, with up to 8 viewers.
+iOS не даёт веб-странице передавать видео прямо по USB. Снять экран по кабелю напрямую позволяет только протокол Apple QuickTime (его использует, например, `quicktime_video_hack`), но это зеркалирование. В Windows для него пришлось бы заменить драйвер Apple через Zadig, после чего перестаёт работать iTunes. Поэтому программа использует сеть, которую создаёт режим модема по USB. Интернет ей не нужен, а задержка близка к проводной. Понадобятся:
 
-### Certificate (USB / Local mode)
+- драйверы Apple USB из приложения *Apple Devices* (Microsoft Store) или iTunes;
+- тариф, на котором оператор разрешает режим модема. Если он недоступен, используйте Wi-Fi.
 
-`getDisplayMedia` only works on HTTPS pages. The exe creates its own local certificate authority (CA) on first run. The CA is limited to `localhost` and private IP ranges, and its key stays in `%APPDATA%\iOSScreenShare`. You have two ways to get past Safari's warning:
-- Tap *Show Details › visit this website* each time, or
-- Install the CA once: in the app, click *install the PC certificate* and scan that QR code. Install the profile in **Settings › General › VPN & Device Management**. Then turn it on in **Settings › General › About › Certificate Trust Settings**.
+### Когда устройства не видят друг друга напрямую
 
-Internet mode uses Cloudflare's valid certificate, so you don't see a warning there.
+Прямому соединению могут мешать брандмауэр, изоляция клиентов в Wi-Fi или NAT оператора. На этот случай в программу встроен TURN-ретранслятор на порту 47478 (UDP и TCP), и WebRTC переключается на него сам. Он пересылает трафик только на этот компьютер, так что открытым прокси стать не может.
 
-## Limitations
+По USB и в общей сети Wi-Fi ничего настраивать не надо. Если iPhone в мобильной сети, ретранслятор должен быть доступен из интернета. При запуске интернет-ссылки программа открывает порт на роутере через UPnP. Если роутер не поддерживает UPnP, выберите один из вариантов в `%APPDATA%\iOSScreenShare\config.json`:
 
-- **USB without an iPhone app.** iOS gives a web page no way to push video over the USB data channel itself. The only raw USB screen capture is Apple's QuickTime protocol, for example `quicktime_video_hack`. That protocol is mirroring, not sharing. On Windows it also needs Zadig to replace the Apple USB driver, which breaks iTunes. So this project uses the network link that **Personal Hotspot over USB** creates. It needs no internet, and its latency is close to wired. It needs:
-  - Apple's USB drivers, from the *Apple Devices* app (Microsoft Store) or iTunes.
-  - A carrier plan that allows Personal Hotspot. Without one, use Wi-Fi.
-- **No direct path (firewall, Wi-Fi isolation, carrier NAT).** The exe has a built-in TURN relay on port 47478 (UDP+TCP). WebRTC falls back to it automatically. It can only forward to this PC, so it can't be used as an open proxy.
-  - **USB / same Wi-Fi:** works with no setup.
-  - **iPhone on mobile data:** the relay must be reachable from the internet. The exe opens the router port with UPnP when you start the internet link. If the router has no UPnP, do one of these in `%APPDATA%\iOSScreenShare\config.json`:
-    - Free Cloudflare TURN: create a TURN key in the Cloudflare dashboard (Realtime › TURN), then set `"cloudflareTurnKeyId"` and `"cloudflareTurnToken"`.
-    - Manual port forward of 47478 UDP+TCP to this PC, then set `"turnPublicHost": "<your public IP>"`.
-    - Any other TURN server: `"iceServers":[{"urls":"turn:host:3478","username":"u","credential":"p"}]`.
-  - Restart the exe after you edit the file.
-- iOS controls whether a capture keeps running while Safari is in the background. Wake Lock is requested, but this hasn't been checked on a real iPhone yet.
-- Quick-tunnel URLs change each time the tunnel starts. Cloudflare doesn't guarantee uptime for them.
+- бесплатный Cloudflare TURN: создайте ключ в панели Cloudflare (Realtime › TURN) и задайте `"cloudflareTurnKeyId"` и `"cloudflareTurnToken"`;
+- ручной проброс порта 47478 (UDP и TCP) на этот компьютер: задайте `"turnPublicHost": "<ваш публичный IP>"`;
+- любой другой TURN-сервер: `"iceServers":[{"urls":"turn:host:3478","username":"u","credential":"p"}]`.
 
-## Build
+После правки файла перезапустите программу.
+
+### Прочее
+
+- Продолжится ли захват, когда Safari в фоне, решает iOS. Страница запрашивает Wake Lock, но на настоящем iPhone это пока не проверено.
+- Адрес быстрого туннеля меняется при каждом запуске. Cloudflare не гарантирует его бесперебойную работу.
+
+## Сборка
 
 ```powershell
-.\build.ps1   # needs Go 1.27+
+.\build.ps1   # нужен Go 1.27+
 ```
 
-Files: `main.go` (HTTP/HTTPS server, API), `signal.go` (signaling hub), `certs.go` (local CA), `tunnel.go` (cloudflared), `relay.go` (built-in TURN + UPnP), `cfturn.go` (Cloudflare TURN), `browser_windows.go` (app window), `web/` (embedded pages).
+Готовый файл появится в `dist\iOSScreenShare.exe`.
+
+| Файл | Что в нём |
+| --- | --- |
+| `main.go` | запуск и остановка |
+| `server.go` | маршруты HTTP/HTTPS и API |
+| `config.go` | чтение `config.json` |
+| `signal.go` | сигнальный хаб |
+| `certs.go` | локальный центр сертификации |
+| `tunnel.go` | cloudflared |
+| `relay.go`, `upnp.go` | встроенный TURN и проброс порта через UPnP |
+| `cfturn.go` | Cloudflare TURN |
+| `netaddr.go` | поиск сетевых адресов |
+| `browser_windows.go` | окно программы |
+| `web/` | встроенные страницы |
+
+Граф кода лежит в `graphify-out/`: откройте `graph.html` в браузере или прочитайте `GRAPH_REPORT.md`.
