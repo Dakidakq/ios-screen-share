@@ -59,6 +59,7 @@ func (a *App) routes() http.Handler {
 	}))
 	mux.HandleFunc("POST /api/tunnel/stop", localOnly(func(w http.ResponseWriter, r *http.Request) {
 		a.tunnel.Stop()
+		a.relay.UnmapUPnP()
 		writeJSON(w, a.tunnel.Status())
 	}))
 	mux.HandleFunc("POST /api/quit", localOnly(func(w http.ResponseWriter, r *http.Request) {
@@ -135,6 +136,7 @@ func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	sender, viewers := a.hub.Presence()
 	writeJSON(w, map[string]any{
+		"version":     version,
 		"room":        room,
 		"lan":         addrs,
 		"httpPort":    httpPort,

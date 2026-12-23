@@ -95,8 +95,19 @@ func (h *Hub) CloseAll() {
 	h.mu.Lock()
 	all := h.allLocked()
 	h.mu.Unlock()
-	for _, c := range all {
-		c.close("shutdown")
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		var wg sync.WaitGroup
+		for _, c := range all {
+			wg.Add(1)
+			go func(c *client) { defer wg.Done(); c.close("shutdown") }(c)
+		}
+		wg.Wait()
+	}()
+	select { // an unresponsive peer must not hold up the exit
+	case <-done:
+	case <-time.After(time.Second):
 	}
 }
 

@@ -31,6 +31,7 @@ function startViewer(room) {
   viewer = new Viewer({
     room,
     video: $('video'),
+    control: true,
     onState: (s) => { lastState = s; renderStage(); },
     onStats: (st) => {
       $('stats').textContent =
@@ -132,15 +133,20 @@ function setImg(img, text) {
 }
 
 async function poll() {
+  let next;
   try {
     const r = await fetch('/api/status', { cache: 'no-store' });
-    status = await r.json();
-    if (active && status.room !== viewerRoom) startViewer(status.room);
-    render();
+    next = await r.json();
   } catch {
     $('presence').textContent = 'App closed';
     $('presence').className = 'pill';
+    return;
   }
+  // The exe was replaced by another version: load its page.
+  if (status && status.version !== next.version) { location.reload(); return; }
+  status = next;
+  if (active && status.room !== viewerRoom) startViewer(status.room);
+  render();
 }
 
 $('mode-usb').onclick = () => setMode('usb');

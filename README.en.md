@@ -61,7 +61,7 @@ iOS does not let a web page send video straight over USB. Only Apple's QuickTime
 
 A firewall, Wi-Fi client isolation or carrier NAT can block a direct connection. For that case the app has a built-in TURN relay on port 47478 (UDP and TCP), and WebRTC falls back to it automatically. It forwards traffic only to this PC, so it cannot become an open proxy.
 
-Over USB and on the same Wi-Fi there is nothing to set up. If the iPhone is on mobile data, the relay must be reachable from the internet. When you start the internet link, the app opens the router port with UPnP. If the router has no UPnP, pick one of these options in `%APPDATA%\iOSScreenShare\config.json`:
+Over USB and on the same Wi-Fi there is nothing to set up. If the iPhone is on mobile data, the relay must be reachable from the internet. When you start the internet link, the app opens the router port with UPnP, and closes it when you stop the link. If the router has no UPnP, pick one of these options in `%APPDATA%\iOSScreenShare\config.json`:
 
 - free Cloudflare TURN: create a key in the Cloudflare dashboard (Realtime › TURN) and set `"cloudflareTurnKeyId"` and `"cloudflareTurnToken"`;
 - manual forwarding of port 47478 (UDP and TCP) to this PC: set `"turnPublicHost": "<your public IP>"`;
@@ -77,7 +77,7 @@ Restart the app after you edit the file.
 ## Build
 
 ```powershell
-.\build.ps1   # needs Go 1.27+
+.\build.ps1   # needs Go 1.27+; with Node.js it also checks the scripts in web\
 ```
 
 The result is `dist\iOSScreenShare.exe`.

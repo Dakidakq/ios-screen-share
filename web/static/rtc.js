@@ -51,8 +51,10 @@ export class Signal {
 
 // Viewer receives the iPhone stream into a <video> element.
 export class Viewer {
-  constructor({ room, video, onState, onStats }) {
+  constructor({ room, video, onState, onStats, control = false }) {
     this.room = room; this.video = video;
+    this.control = control; // only the PC app sets quality; watchers must not override it
+    this.stopped = false;
     this.onState = onState || (() => {}); this.onStats = onStats || (() => {});
     this.settings = { ...DEFAULT_SETTINGS };
     this.pc = null; this.dc = null; this.pending = []; this.senderId = null;
@@ -60,6 +62,7 @@ export class Viewer {
   }
   async start() {
     this.iceServers = await fetchIce(this.room);
+    if (this.stopped) return;
     this.onState('waiting');
     this.sig = new Signal(this.room, 'viewer', (m) => this.handle(m), (s) => {
       if (s === 'closed') this.onState('reconnecting');
@@ -68,6 +71,7 @@ export class Viewer {
     this.statsTimer = setInterval(() => this.collectStats(), 1000);
   }
   stop() {
+    this.stopped = true;
     clearInterval(this.statsTimer);
     if (this.sig) this.sig.close();
     this.closePc();
@@ -80,7 +84,7 @@ export class Viewer {
   }
   setSettings(s) {
     this.settings = { ...this.settings, ...s };
-    if (this.dc && this.dc.readyState === 'open') this.dc.send(JSON.stringify({ type: 'settings', ...this.settings }));
+    if (this.control && this.dc && this.dc.readyState === 'open') this.dc.send(JSON.stringify({ type: 'settings', ...this.settings }));
   }
   async handle(m) {
     switch (m.type) {
@@ -93,6 +97,7 @@ export class Viewer {
   async onSignal(from, data) {
     if (data.sdp && data.sdp.type === 'offer') {
       this.closePc();
+      this.onState('connecting');
       this.senderId = from;
       const pc = new RTCPeerConnection({ iceServers: this.iceServers, bundlePolicy: 'max-bundle' });
       this.pc = pc;
@@ -109,6 +114,7 @@ export class Viewer {
         this.dc.onopen = () => this.setSettings({});
       };
       pc.onconnectionstatechange = () => {
+        if (this.pc !== pc) return;
         const s = pc.connectionState;
         if (s === 'connected') this.onState('live');
         else if (s === 'failed') this.onState('failed');

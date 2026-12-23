@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
 	"net"
 	"sync"
+	"time"
 
 	"github.com/pion/turn/v4"
 )
@@ -32,6 +34,9 @@ type Relay struct {
 	pubPort  int
 	manual   string // host[:port] from config, overrides UPnP
 	unmap    func()
+	wanted   bool               // an internet session needs the mapping
+	probe    chan struct{}      // closed when the running UPnP probe ends
+	stop     context.CancelFunc // aborts the running UPnP probe
 }
 
 type RelayStatus struct {
@@ -84,12 +89,19 @@ func StartRelay(manualHost string) *Relay {
 
 func (r *Relay) Close() {
 	r.mu.Lock()
-	unmap := r.unmap
-	r.unmap = nil
-	r.mu.Unlock()
-	if unmap != nil {
-		unmap()
+	r.wanted = false
+	probe := r.probe
+	if r.stop != nil {
+		r.stop()
 	}
+	r.mu.Unlock()
+	if probe != nil {
+		select { // a mapping made at the last moment must be removed too
+		case <-probe:
+		case <-time.After(3 * time.Second):
+		}
+	}
+	r.UnmapUPnP()
 	if r.srv != nil {
 		_ = r.srv.Close()
 	}
@@ -143,17 +155,30 @@ func (r *Relay) ICEServers(host string) []ICEServer {
 // internet session start; safe to call repeatedly.
 func (r *Relay) MapUPnP() {
 	r.mu.Lock()
+	r.wanted = true
 	if r.srv == nil || r.manual != "" || r.upnp == "probing" || r.upnp == "mapped" {
 		r.mu.Unlock()
 		return
 	}
 	r.upnp, r.upnpErr = "probing", ""
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	probe := make(chan struct{})
+	r.probe, r.stop = probe, cancel
 	r.mu.Unlock()
 
 	go func() {
-		ip, port, unmap, err := upnpMap(turnPort)
+		defer close(probe)
+		defer cancel()
+		ip, port, unmap, err := upnpMap(ctx, turnPort)
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		if !r.wanted { // the internet link was stopped meanwhile
+			if err == nil {
+				unmap()
+			}
+			r.upnp = "idle"
+			return
+		}
 		if err != nil {
 			r.upnp, r.upnpErr = "unavailable", err.Error()
 			log.Printf("upnp: %v", err)
@@ -162,6 +187,21 @@ func (r *Relay) MapUPnP() {
 		r.upnp, r.publicIP, r.pubPort, r.unmap = "mapped", ip, port, unmap
 		log.Printf("upnp: mapped %s:%d -> :%d", ip, port, turnPort)
 	}()
+}
+
+// UnmapUPnP closes the router port again when the internet link stops.
+func (r *Relay) UnmapUPnP() {
+	r.mu.Lock()
+	r.wanted = false
+	unmap := r.unmap
+	r.unmap = nil
+	if r.upnp != "probing" { // a running probe cleans up after itself
+		r.upnp, r.upnpErr, r.publicIP, r.pubPort = "idle", "", "", 0
+	}
+	r.mu.Unlock()
+	if unmap != nil {
+		unmap()
+	}
 }
 
 // localRelayGen allocates relay sockets on all interfaces and advertises this

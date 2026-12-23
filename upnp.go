@@ -44,10 +44,7 @@ func findGateways(ctx context.Context) (found []gateway) {
 
 // upnpMap opens port on the router and returns the public address, the public
 // port and a function that removes the mapping.
-func upnpMap(port int) (string, int, func(), error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-
+func upnpMap(ctx context.Context, port int) (string, int, func(), error) {
 	gateways := findGateways(ctx)
 	if len(gateways) == 0 {
 		return "", 0, nil, errors.New("router does not support UPnP (or it is turned off)")
@@ -66,7 +63,7 @@ func upnpMap(port int) (string, int, func(), error) {
 			continue
 		}
 		eip := net.ParseIP(ext)
-		if eip == nil || eip.IsPrivate() || isCGNAT(eip) {
+		if eip == nil || eip.IsUnspecified() || eip.IsPrivate() || isCGNAT(eip) {
 			lastErr = fmt.Errorf("router's internet address %s is not public (carrier-grade NAT); internet relay not possible", ext)
 			continue
 		}

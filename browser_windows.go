@@ -20,8 +20,9 @@ func hideWindow(cmd *exec.Cmd) {
 
 // openBrowser shows the UI in an Edge (or Chrome) app window with its own
 // profile. If wait is true and the window process stays alive, it blocks until
-// the window is closed and returns true. Otherwise it returns false.
-func openBrowser(url, dataDir string, wait bool) bool {
+// the window is closed and returns true. Otherwise it returns false. started, if
+// set, receives the window process.
+func openBrowser(url, dataDir string, wait bool, started func(*os.Process)) bool {
 	var candidates []string
 	for _, env := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
 		base := os.Getenv(env)
@@ -54,6 +55,9 @@ func openBrowser(url, dataDir string, wait bool) bool {
 		}
 		if !wait {
 			return false
+		}
+		if started != nil {
+			started(cmd.Process)
 		}
 		start := time.Now()
 		_ = cmd.Wait()

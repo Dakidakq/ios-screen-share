@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"log"
@@ -26,6 +27,8 @@ type Tunnel struct {
 	url   string
 	err   string
 	cmd   *exec.Cmd
+
+	cancel context.CancelFunc // ends the current run; called with mu held
 }
 
 type TunnelStatus struct {
@@ -38,6 +41,17 @@ const cloudflaredURL = "https://github.com/cloudflare/cloudflared/releases/lates
 
 var tunnelURLRe = regexp.MustCompile(`https://[a-z0-9-]+\.trycloudflare\.com`)
 
+// findTunnelURL returns the public URL in a cloudflared log line. Error lines
+// mention the api host, which is not a tunnel.
+func findTunnelURL(line string) string {
+	for _, u := range tunnelURLRe.FindAllString(line, -1) {
+		if u != "https://api.trycloudflare.com" {
+			return u
+		}
+	}
+	return ""
+}
+
 func NewTunnel(dataDir, target string) *Tunnel {
 	return &Tunnel{dataDir: dataDir, target: target, state: "idle"}
 }
@@ -48,10 +62,16 @@ func (t *Tunnel) Status() TunnelStatus {
 	return TunnelStatus{State: t.state, URL: t.url, Error: t.err}
 }
 
-func (t *Tunnel) set(state, url, err string) {
+// set updates the state unless this run was stopped. It reports whether the run
+// is still the current one.
+func (t *Tunnel) set(ctx context.Context, state, url, err string) bool {
 	t.mu.Lock()
+	defer t.mu.Unlock()
+	if ctx.Err() != nil {
+		return false
+	}
 	t.state, t.url, t.err = state, url, err
-	t.mu.Unlock()
+	return true
 }
 
 func (t *Tunnel) Start() {
@@ -61,12 +81,18 @@ func (t *Tunnel) Start() {
 		return
 	}
 	t.state, t.url, t.err = "starting", "", ""
+	var ctx context.Context
+	ctx, t.cancel = context.WithCancel(context.Background())
 	t.mu.Unlock()
-	go t.run()
+	go t.run(ctx)
 }
 
 func (t *Tunnel) Stop() {
 	t.mu.Lock()
+	if t.cancel != nil {
+		t.cancel()
+		t.cancel = nil
+	}
 	cmd := t.cmd
 	t.cmd = nil
 	t.state, t.url, t.err = "idle", "", ""
@@ -76,7 +102,7 @@ func (t *Tunnel) Stop() {
 	}
 }
 
-func (t *Tunnel) binary() (string, error) {
+func (t *Tunnel) binary(ctx context.Context) (string, error) {
 	exe, _ := os.Executable()
 	for _, p := range []string{
 		filepath.Join(filepath.Dir(exe), "cloudflared.exe"),
@@ -89,10 +115,16 @@ func (t *Tunnel) binary() (string, error) {
 	if p, err := exec.LookPath("cloudflared"); err == nil {
 		return p, nil
 	}
-	t.set("downloading", "", "")
+	if !t.set(ctx, "downloading", "", "") {
+		return "", ctx.Err()
+	}
 	dst := filepath.Join(t.dataDir, "cloudflared.exe")
 	cl := &http.Client{Timeout: 5 * time.Minute}
-	resp, err := cl.Get(cloudflaredURL)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cloudflaredURL, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := cl.Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -100,40 +132,45 @@ func (t *Tunnel) binary() (string, error) {
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("download cloudflared: HTTP %d", resp.StatusCode)
 	}
-	tmp := dst + ".part"
-	f, err := os.Create(tmp)
+	f, err := os.CreateTemp(t.dataDir, "cloudflared-*.part")
 	if err != nil {
 		return "", err
 	}
-	if _, err := io.Copy(f, resp.Body); err != nil {
-		f.Close()
+	defer os.Remove(f.Name()) // no-op after the rename
+	_, err = io.Copy(f, resp.Body)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		return "", err
 	}
-	f.Close()
-	if err := os.Rename(tmp, dst); err != nil {
+	if err := os.Rename(f.Name(), dst); err != nil {
 		return "", err
 	}
 	return dst, nil
 }
 
-func (t *Tunnel) run() {
-	bin, err := t.binary()
+func (t *Tunnel) run(ctx context.Context) {
+	bin, err := t.binary(ctx)
 	if err != nil {
-		log.Printf("tunnel: %v", err)
-		t.set("error", "", err.Error())
+		if t.set(ctx, "error", "", err.Error()) {
+			log.Printf("tunnel: %v", err)
+		}
 		return
 	}
-	t.set("starting", "", "")
+	if !t.set(ctx, "starting", "", "") { // stopped while downloading
+		return
+	}
 	cmd := exec.Command(bin, "tunnel", "--no-autoupdate", "--url", t.target)
 	hideWindow(cmd)
 	stderr, _ := cmd.StderrPipe()
 	cmd.Stdout = cmd.Stderr
 	if err := cmd.Start(); err != nil {
-		t.set("error", "", err.Error())
+		t.set(ctx, "error", "", err.Error())
 		return
 	}
 	t.mu.Lock()
-	if t.state != "starting" { // stopped while launching
+	if ctx.Err() != nil { // stopped while launching
 		t.mu.Unlock()
 		_ = cmd.Process.Kill()
 		return
@@ -144,7 +181,7 @@ func (t *Tunnel) run() {
 	sc := bufio.NewScanner(stderr)
 	for sc.Scan() {
 		line := sc.Text()
-		if u := tunnelURLRe.FindString(line); u != "" {
+		if u := findTunnelURL(line); u != "" {
 			t.mu.Lock()
 			if t.cmd == cmd {
 				t.state, t.url = "running", u
