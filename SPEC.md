@@ -1,101 +1,69 @@
-# Build an iOS 27 Screen Sharing Application
+# Показ экрана с iOS 27: требования
 
-Create a screen-sharing solution for iPhones running **iOS 27**, with support for Windows computers.
+Нужно решение для показа экрана iPhone с iOS 27, которое работает с компьютерами на Windows. Способов подключения два:
 
-The application must support two connection methods:
+1. По USB-кабелю, локально и без интернета.
+2. Через интернет, по ссылке.
 
-1. **USB cable — local screen sharing without internet.**
-2. **Internet — remote screen sharing using a connection link.**
+Нужен именно показ экрана (screen sharing), а не обычное зеркалирование: экран iPhone в реальном времени видит другое устройство или другой человек.
 
-## Important
+## 1. Совместимость с iOS 27
 
-I want actual **screen sharing**, not a traditional screen mirroring application.
+- Изучить, какие возможности показа экрана появились в iOS 27, прежде всего Safari 27 и API `navigator.mediaDevices.getDisplayMedia()`.
+- Выяснить, можно ли показывать экран без установки приложения на iPhone.
+- В первую очередь использовать встроенные возможности iOS 27.
 
-The purpose is to share my iPhone screen with another device or person in real time.
+## 2. Показ через интернет
 
-## 1. iOS 27 Compatibility
+Показ работает в браузере через WebRTC. Порядок действий:
 
-Research the screen-sharing capabilities introduced in iOS 27.
+1. Открыть сайт в Safari на iOS 27.
+2. Нажать «Share Screen».
+3. Разрешить показ экрана.
+4. Получить ссылку.
+5. Открыть её на другом устройстве.
+6. Смотреть экран iPhone в реальном времени.
 
-Pay special attention to Safari 27 and the `navigator.mediaDevices.getDisplayMedia()` API.
+По возможности всё должно работать без приложения на iPhone. Нужно проверить, что показ не прерывается при переключении между приложениями.
 
-Determine whether screen sharing can work without installing an application on the iPhone.
+## 3. Показ по USB
 
-Prioritize native iOS 27 functionality.
+Экран передаётся по USB с iPhone на компьютер с Windows. Требования:
 
-## 2. Screen Sharing Over the Internet
+- работа без интернета;
+- низкая задержка;
+- передача в реальном времени;
+- простое подключение;
+- автоматическое обнаружение устройства там, где это возможно.
 
-Implement browser-based screen sharing using WebRTC.
+Нужно изучить существующие способы захвата экрана по USB для Windows и выяснить, можно ли обойтись без приложения для iOS. Если это технически невозможно, объяснить ограничение и сделать самую практичную замену.
 
-Expected workflow:
+## 4. Программа для Windows
 
-1. Open the website in Safari on iOS 27.
-2. Click "Share Screen".
-3. Grant screen-sharing permission.
-4. Generate a sharing link.
-5. Open that link on another device.
-6. View the iPhone screen in real time.
+Лёгкая программа, которая принимает и показывает экран iPhone. В ней можно:
 
-The solution should work without installing an iPhone application whenever possible.
+- выбрать USB или интернет;
+- подключиться к iPhone;
+- смотреть экран;
+- менять качество и частоту кадров;
+- начинать и останавливать сеанс.
 
-Verify that screen sharing continues when switching between iPhone applications.
+## 5. Производительность
 
-## 3. USB Screen Sharing
+- Минимальная задержка.
+- 60 кадров в секунду там, где это поддерживается.
+- Высокое качество изображения.
+- Небольшой расход трафика.
+- Стабильное соединение.
 
-Implement screen sharing through a USB connection between an iPhone and a Windows computer.
+## 6. Реализация
 
-Requirements:
+- До начала разработки изучить готовые решения с открытым кодом.
+- Где возможно, использовать встроенные возможности браузера в iOS 27.
+- Не требовать приложение для iOS без технической необходимости.
+- Использовать защищённые соединения и явно запрашивать разрешение на показ экрана.
+- Реализовать решение и проверить его работу от начала до конца.
 
-- No internet connection required.
-- Low latency.
-- Real-time screen transmission.
-- Simple connection process.
-- Automatic device detection where possible.
+## Результат
 
-Investigate existing Windows-compatible USB screen capture methods.
-
-Determine whether USB screen sharing can work without installing an iOS application.
-
-If this is technically impossible, explain the limitation and implement the most practical alternative.
-
-## 4. Windows Application
-
-Create a lightweight Windows application that receives and displays the iPhone screen.
-
-The interface should allow users to:
-
-- Select USB or internet connection.
-- Connect to an iPhone.
-- View the shared screen.
-- Adjust quality and frame rate.
-- Start and stop sessions.
-
-## 5. Performance
-
-Optimize for:
-
-- Minimal latency.
-- 60 FPS where supported.
-- High image quality.
-- Low bandwidth consumption.
-- Stable connections.
-
-## 6. Implementation
-
-Research existing open-source implementations before developing the project.
-
-Use native iOS 27 browser capabilities wherever possible.
-
-Do not require an iOS application unless technically necessary.
-
-Use secure connections and require explicit screen-sharing permission.
-
-Implement the solution and test the complete workflow.
-
-## Final Goal
-
-Create an iOS 27 screen-sharing solution that works over **USB and the internet**, preferably without installing anything on the iPhone.
-
-The receiving device should be a Windows computer.
-
-Prioritize actual functionality, low latency, and simplicity.
+Показ экрана с iOS 27 по USB и через интернет, желательно без установки чего-либо на iPhone. Принимает компьютер с Windows. Главное: чтобы всё действительно работало, с низкой задержкой и просто в использовании.
