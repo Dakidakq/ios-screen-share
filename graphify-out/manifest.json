@@ -84,15 +84,15 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798030858.6997075,
-    "seen": 1798030862.9638703,
-    "ast_hash": "69477f0b9537d34720447788935bbf8e",
+    "mtime": 1798031360.3700497,
+    "seen": 1798031368.224327,
+    "ast_hash": "189a1c896542df569bc530e3f6bd5b44",
     "semantic_hash": ""
   },
   "SPEC.md": {
-    "mtime": 1798030947.265495,
-    "seen": 1798030956.9212294,
-    "ast_hash": "1a74239a87117afdc8f3f75db38b0eb4",
+    "mtime": 1798031361.0015178,
+    "seen": 1798031368.2243326,
+    "ast_hash": "a45e21de6466ec12b5f5b2e2fe4bdde8",
     "semantic_hash": ""
   },
   "web/app.html": {
@@ -141,6 +141,18 @@
     "mtime": 1797933182.3830092,
     "seen": 1798030825.714216,
     "ast_hash": "5a3388c2a79b85124a92667b4bbe2627",
+    "semantic_hash": ""
+  },
+  "README.en.md": {
+    "mtime": 1798031359.875444,
+    "seen": 1798031368.224323,
+    "ast_hash": "cdcfa487eb7f2b2c854fe8fbdead5084",
+    "semantic_hash": ""
+  },
+  "SPEC.en.md": {
+    "mtime": 1798031361.479936,
+    "seen": 1798031368.22433,
+    "ast_hash": "9b611f7b7ce306dbcd205ae276ecc6cd",
     "semantic_hash": ""
   }
 }
